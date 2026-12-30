@@ -227,6 +227,26 @@ ipcMain.handle('steam:loginPopup', async () => {
       }
     });
 
+    const parseSteamLoginSecure = (cookies) => {
+      for (const c of cookies || []) {
+        if (!c || !c.value) continue;
+        try {
+          const decoded = decodeURIComponent(String(c.value));
+          const sep = decoded.indexOf('||');
+          if (sep > 0) {
+            const sid = decoded.slice(0, sep).trim();
+            const jwt = decoded.slice(sep + 2).trim();
+            if (/^\d{17}$/.test(sid) && jwt.length > 20) {
+              return { steam_id64: sid, access_token: jwt };
+            }
+          }
+        } catch {
+          // ignore
+        }
+      }
+      return null;
+    };
+
     const tryExtractToken = async () => {
       if (resolved || popup.isDestroyed()) return;
       const currentUrl = popup.webContents.getURL() || '';
@@ -235,10 +255,16 @@ ipcMain.handle('steam:loginPopup', async () => {
       }
 
       try {
+        // 1. Extração primária 100% confiável direto do cookie oficial steamLoginSecure (steamid64||JWT)
+        const commCookies = await authSession.cookies.get({
+          url: 'https://steamcommunity.com',
+          name: 'steamLoginSecure',
+        });
+        const fromCookie = parseSteamLoginSecure(commCookies);
+
         const extracted = await popup.webContents.executeJavaScript(`
           (async () => {
             const sid = (typeof g_steamID === 'string' && /^\\d{17}$/.test(g_steamID)) ? g_steamID : '';
-            if (!sid) return null;
             let token = '';
             try {
               const resp = await fetch('https://steamcommunity.com/pointssummary/ajaxgetasyncconfig', {
@@ -255,28 +281,49 @@ ipcMain.handle('steam:loginPopup', async () => {
           })();
         `);
 
-        if (extracted && extracted.steam_id64) {
+        const finalSid = (fromCookie && fromCookie.steam_id64) || (extracted && extracted.steam_id64) || '';
+        const finalToken =
+          (extracted && extracted.access_token) || (fromCookie && fromCookie.access_token) || '';
+        const finalPersona = (extracted && extracted.persona_name) || '';
+
+        if (finalSid && finalToken) {
           resolved = true;
 
           // Tenta capturar também o token da loja (store.steampowered.com) na mesma sessão SSO
-          // para permitir adicionar/remover itens na Wishlist oficial da Steam via IWishlistService
           let storeToken = '';
           try {
-            await popup.loadURL('https://store.steampowered.com/pointssummary/ajaxgetasyncconfig');
-            const storeRaw = await popup.webContents.executeJavaScript(
-              'document.body ? document.body.innerText : ""'
-            );
-            const parsedStore = JSON.parse(storeRaw || '{}');
-            if (parsedStore && parsedStore.data && parsedStore.data.webapi_token) {
-              storeToken = parsedStore.data.webapi_token;
+            const storeCookies = await authSession.cookies.get({
+              url: 'https://store.steampowered.com',
+              name: 'steamLoginSecure',
+            });
+            const parsedStoreCookie = parseSteamLoginSecure(storeCookies);
+            if (parsedStoreCookie && parsedStoreCookie.access_token) {
+              storeToken = parsedStoreCookie.access_token;
             }
           } catch {
-            // fallback seguro: mantém o token da comunidade
+            // fallback
+          }
+
+          if (!storeToken) {
+            try {
+              await popup.loadURL('https://store.steampowered.com/pointssummary/ajaxgetasyncconfig');
+              const storeRaw = await popup.webContents.executeJavaScript(
+                'document.body ? document.body.innerText : ""'
+              );
+              const parsedStore = JSON.parse(storeRaw || '{}');
+              if (parsedStore && parsedStore.data && parsedStore.data.webapi_token) {
+                storeToken = parsedStore.data.webapi_token;
+              }
+            } catch {
+              // fallback seguro: mantém o token da comunidade
+            }
           }
 
           const fullSession = {
-            ...extracted,
-            store_access_token: storeToken || extracted.access_token || '',
+            steam_id64: finalSid,
+            access_token: finalToken,
+            persona_name: finalPersona,
+            store_access_token: storeToken || finalToken,
           };
 
           saveEncryptedSteamSession(fullSession);
