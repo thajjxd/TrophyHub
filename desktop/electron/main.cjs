@@ -17,6 +17,82 @@ let mainWindow = null;
 let overlayWindow = null;
 let pythonProcess = null;
 
+let updateState = {
+  state: 'idle', // 'idle' | 'checking' | 'available' | 'downloading' | 'downloaded' | 'error'
+  version: '',
+  percent: 0,
+  message: '',
+};
+
+function broadcastUpdateState(patch) {
+  updateState = { ...updateState, ...patch };
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('updater:status', updateState);
+  }
+}
+
+function setupAutoUpdater() {
+  if (!app.isPackaged || !autoUpdater) return;
+  try {
+    autoUpdater.autoDownload = false;
+    autoUpdater.autoInstallOnAppQuit = true;
+
+    autoUpdater.on('checking-for-update', () => {
+      broadcastUpdateState({ state: 'checking', message: '' });
+    });
+
+    autoUpdater.on('update-available', (info) => {
+      broadcastUpdateState({
+        state: 'available',
+        version: (info && info.version) || '',
+        percent: 0,
+        message: '',
+      });
+    });
+
+    autoUpdater.on('update-not-available', () => {
+      broadcastUpdateState({ state: 'idle', percent: 0, message: '' });
+    });
+
+    autoUpdater.on('download-progress', (prog) => {
+      broadcastUpdateState({
+        state: 'downloading',
+        percent: Math.round((prog && prog.percent) || 0),
+      });
+    });
+
+    autoUpdater.on('update-downloaded', (info) => {
+      broadcastUpdateState({
+        state: 'downloaded',
+        version: (info && info.version) || updateState.version,
+        percent: 100,
+      });
+      // Instala e reinicia o TrophyHub automaticamente logo após concluir o download
+      setTimeout(() => {
+        try {
+          autoUpdater.quitAndInstall(false, true);
+        } catch {
+          // usuário pode clicar manualmente no botão se necessário
+        }
+      }, 1200);
+    });
+
+    autoUpdater.on('error', (err) => {
+      // Só mostra erro se o usuário estava baixando explicitamente
+      if (updateState.state === 'downloading') {
+        broadcastUpdateState({
+          state: 'error',
+          message: (err && err.message) || 'Falha ao baixar atualização.',
+        });
+      } else {
+        broadcastUpdateState({ state: 'idle' });
+      }
+    });
+  } catch {
+    // ignore
+  }
+}
+
 let overlayConfig = {
   visible: false,
   position: 'top-left', // 'top-left' | 'top-right' | 'top-bar' | 'bottom-left'
@@ -624,6 +700,39 @@ ipcMain.handle('overlay:updateConfig', (_e, patch) => {
   return overlayConfig;
 });
 
+ipcMain.handle('updater:getStatus', () => updateState);
+
+ipcMain.handle('updater:check', async () => {
+  if (!app.isPackaged || !autoUpdater) return updateState;
+  try {
+    await autoUpdater.checkForUpdates();
+  } catch {
+    // silencioso offline
+  }
+  return updateState;
+});
+
+ipcMain.handle('updater:startDownload', async () => {
+  if (!app.isPackaged || !autoUpdater) return updateState;
+  try {
+    broadcastUpdateState({ state: 'downloading', percent: 1, message: '' });
+    await autoUpdater.downloadUpdate();
+  } catch (err) {
+    broadcastUpdateState({
+      state: 'error',
+      message: (err && err.message) || 'Não foi possível iniciar o download.',
+    });
+  }
+  return updateState;
+});
+
+ipcMain.handle('updater:installNow', () => {
+  if (app.isPackaged && autoUpdater) {
+    autoUpdater.quitAndInstall(false, true);
+  }
+  return { ok: true };
+});
+
 app.whenReady().then(async () => {
   await ensurePythonBackend();
   await restoreSteamSessionToBackend();
@@ -632,15 +741,12 @@ app.whenReady().then(async () => {
     toggleOverlayWindow();
   });
 
-  // Auto-update gratuito via GitHub Releases (somente no app instalado)
+  // Auto-update gratuito via GitHub Releases com popup in-app
+  setupAutoUpdater();
   if (app.isPackaged && autoUpdater) {
-    try {
-      autoUpdater.autoDownload = true;
-      autoUpdater.autoInstallOnAppQuit = true;
-      autoUpdater.checkForUpdatesAndNotify().catch(() => {});
-    } catch {
-      // silencioso offline
-    }
+    setTimeout(() => {
+      autoUpdater.checkForUpdates().catch(() => {});
+    }, 3500);
   }
 });
 

@@ -14,4 +14,13 @@ contextBridge.exposeInMainWorld('trophyhubDesktop', {
     ipcRenderer.on('overlay:configChanged', handler);
     return () => ipcRenderer.removeListener('overlay:configChanged', handler);
   },
+  updaterGetStatus: () => ipcRenderer.invoke('updater:getStatus'),
+  updaterCheck: () => ipcRenderer.invoke('updater:check'),
+  updaterStartDownload: () => ipcRenderer.invoke('updater:startDownload'),
+  updaterInstallNow: () => ipcRenderer.invoke('updater:installNow'),
+  onUpdaterStatus: (cb) => {
+    const handler = (_event, st) => cb(st);
+    ipcRenderer.on('updater:status', handler);
+    return () => ipcRenderer.removeListener('updater:status', handler);
+  },
 });

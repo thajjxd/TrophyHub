@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Loader2, Trophy, X } from 'lucide-react';
+import { Download, Loader2, RefreshCw, Trophy, X } from 'lucide-react';
 import { api, resolveCoverUrl } from './api';
-import type { BootstrapResponse, Game, UnlockEvent } from './types';
+import type { AppUpdateState, BootstrapResponse, Game, UnlockEvent } from './types';
 import { TopNav, type NavRoute } from './components/TopNav';
 import { HomeLauncherView } from './components/HomeLauncherView';
 import { LibraryView, type LibraryFilterTab } from './components/LibraryView';
@@ -33,6 +33,24 @@ export const App: React.FC = () => {
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const onboardingCheckedRef = useRef(false);
+  const [updateInfo, setUpdateInfo] = useState<AppUpdateState | null>(null);
+  const [updateDismissed, setUpdateDismissed] = useState(false);
+
+  useEffect(() => {
+    const bridge = window.trophyhubDesktop;
+    if (!bridge?.onUpdaterStatus) return;
+    void bridge.updaterGetStatus?.().then((st) => {
+      if (st && st.state !== 'idle' && st.state !== 'checking') {
+        setUpdateInfo(st);
+      }
+    });
+    return bridge.onUpdaterStatus((st) => {
+      setUpdateInfo(st);
+      if (st.state === 'available' || st.state === 'downloading' || st.state === 'downloaded') {
+        setUpdateDismissed(false);
+      }
+    });
+  }, []);
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const lastVersionRef = useRef<number>(0);
@@ -412,6 +430,138 @@ export const App: React.FC = () => {
           setSelectedGameId(created.id);
         }}
       />
+
+      {/* Popup In-App de Atualização Automática (Download -> Instala -> Reinicia) */}
+      {updateInfo &&
+        !updateDismissed &&
+        (updateInfo.state === 'available' ||
+          updateInfo.state === 'downloading' ||
+          updateInfo.state === 'downloaded' ||
+          updateInfo.state === 'error') && (
+          <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 backdrop-blur-md p-4">
+            <div className="console-glass w-full max-w-md rounded-2xl border border-white/15 p-6 space-y-5 shadow-2xl">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-[#060608]">
+                    {updateInfo.state === 'downloading' ? (
+                      <Loader2 className="h-5 w-5 animate-spin" />
+                    ) : updateInfo.state === 'downloaded' ? (
+                      <RefreshCw className="h-5 w-5 animate-spin" />
+                    ) : (
+                      <Download className="h-5 w-5" />
+                    )}
+                  </div>
+                  <div>
+                    <h3 className="font-display text-base font-bold text-white">
+                      {updateInfo.state === 'downloaded'
+                        ? 'Instalando atualização...'
+                        : updateInfo.state === 'downloading'
+                          ? 'Baixando atualização...'
+                          : updateInfo.state === 'error'
+                            ? 'Erro na atualização'
+                            : 'Nova atualização disponível!'}
+                    </h3>
+                    {updateInfo.version && (
+                      <p className="font-numeric text-xs text-emerald-300">
+                        TrophyHub v{updateInfo.version}
+                      </p>
+                    )}
+                  </div>
+                </div>
+                {updateInfo.state !== 'downloading' && updateInfo.state !== 'downloaded' && (
+                  <button
+                    type="button"
+                    onClick={() => setUpdateDismissed(true)}
+                    className="text-slate-400 hover:text-white transition"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+
+              {updateInfo.state === 'available' && (
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  Uma nova versão do TrophyHub está pronta. Ao clicar em{' '}
+                  <strong className="text-white">Atualizar Agora</strong>, o app vai baixar a
+                  atualização, instalar e reiniciar automaticamente — mantendo todos os seus jogos e
+                  contas salvos.
+                </p>
+              )}
+
+              {updateInfo.state === 'downloading' && (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between text-xs text-slate-300">
+                    <span>Baixando pacote diferencial...</span>
+                    <span className="font-numeric font-bold text-white">
+                      {updateInfo.percent}%
+                    </span>
+                  </div>
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-white/10">
+                    <div
+                      className="h-full bg-white transition-all duration-300"
+                      style={{ width: `${Math.min(100, Math.max(2, updateInfo.percent))}%` }}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {updateInfo.state === 'downloaded' && (
+                <p className="text-xs text-emerald-300">
+                  Download concluído! Fechando o TrophyHub para instalar e reiniciar automaticamente...
+                </p>
+              )}
+
+              {updateInfo.state === 'error' && (
+                <p className="text-xs text-rose-300">
+                  {updateInfo.message || 'Não foi possível concluir o download da atualização.'}
+                </p>
+              )}
+
+              <div className="flex items-center justify-end gap-2.5 pt-1">
+                {updateInfo.state === 'available' && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setUpdateDismissed(true)}
+                      className="console-btn-secondary rounded-xl px-4 py-2 text-xs"
+                    >
+                      Mais tarde
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void window.trophyhubDesktop?.updaterStartDownload?.()}
+                      className="console-btn-primary flex items-center gap-1.5 rounded-xl px-5 py-2 text-xs"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      Atualizar Agora
+                    </button>
+                  </>
+                )}
+
+                {updateInfo.state === 'downloaded' && (
+                  <button
+                    type="button"
+                    onClick={() => void window.trophyhubDesktop?.updaterInstallNow?.()}
+                    className="console-btn-primary flex items-center gap-1.5 rounded-xl px-5 py-2 text-xs"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    Reiniciar e Instalar Agora
+                  </button>
+                )}
+
+                {updateInfo.state === 'error' && (
+                  <button
+                    type="button"
+                    onClick={() => setUpdateDismissed(true)}
+                    className="console-btn-secondary rounded-xl px-4 py-2 text-xs"
+                  >
+                    Fechar
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
 
       {/* Toast estilo Console para novas conquistas/troféus detectados automaticamente */}
       {unlockToast && (

@@ -380,6 +380,13 @@ export interface OverlayConfig {
   showRam: boolean;
 }
 
+export interface AppUpdateState {
+  state: 'idle' | 'checking' | 'available' | 'downloading' | 'downloaded' | 'error';
+  version: string;
+  percent: number;
+  message: string;
+}
+
 declare global {
   interface Window {
     trophyhubDesktop?: {
@@ -403,6 +410,11 @@ declare global {
       overlayToggle?: (forceState?: boolean) => Promise<OverlayConfig>;
       overlayUpdateConfig?: (patch: Partial<OverlayConfig>) => Promise<OverlayConfig>;
       onOverlayConfig?: (cb: (cfg: OverlayConfig) => void) => () => void;
+      updaterGetStatus?: () => Promise<AppUpdateState>;
+      updaterCheck?: () => Promise<AppUpdateState>;
+      updaterStartDownload?: () => Promise<AppUpdateState>;
+      updaterInstallNow?: () => Promise<{ ok: boolean }>;
+      onUpdaterStatus?: (cb: (st: AppUpdateState) => void) => () => void;
     };
   }
 }
