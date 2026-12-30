@@ -1,0 +1,23 @@
+# Dados locais privados do usuário (NUNCA subir para o GitHub!)
+data/
+*.db
+*.db-shm
+*.db-wal
+*.enc
+.env
+
+# Ambientes virtuais e caches Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+build_dist_backend/
+build_work_backend/
+*.spec
+
+# Node / Electron builds e instaladores gerados
+desktop/node_modules/
+desktop/dist/
+desktop/resources/
+release/
+tools/

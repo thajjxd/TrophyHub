@@ -1,0 +1,54 @@
+@import "tailwindcss";
+@import "./theme.css";
+
+@layer base {
+  body {
+    font-family: var(--font-display);
+    background-color: var(--bg-obsidian);
+    color: #f8fafc;
+    user-select: none;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1, h2, h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
+
+  input, textarea {
+    user-select: text;
+  }
+}
+
+.app-drag-region {
+  -webkit-app-region: drag;
+}
+
+.app-no-drag {
+  -webkit-app-region: no-drag;
+}
+
+/* Scrollbar minimalista obsidiana */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+/* Virtualização leve por CSS para grades extensas a 60/120 FPS */
+.poster-card-virtual {
+  content-visibility: auto;
+  contain-intrinsic-size: 185px 295px;
+}

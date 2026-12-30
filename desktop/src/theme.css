@@ -1,0 +1,155 @@
+/* ==========================================================================
+   TrophyHub — Full-Bleed / Console Design System (PS5 & Apple TV+ Inspired)
+   ========================================================================== */
+
+:root {
+  color-scheme: dark;
+
+  /* Paleta Base Obsidiana */
+  --bg-obsidian: #060608;
+  --bg-surface-deep: #0a0a0d;
+
+  /* Vidro Fosco Sutil (Glassmorphism) */
+  --glass-bg: rgba(20, 20, 24, 0.55);
+  --glass-bg-hover: rgba(34, 34, 42, 0.72);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-blur: 20px;
+
+  /* Tipografia */
+  --font-display: 'Plus Jakarta Sans', 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Cascadia Code', ui-monospace, SFMono-Regular, monospace;
+
+  /* Curva de Movimento de Console */
+  --ease-console: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-fast: 180ms;
+  --duration-console: 320ms;
+}
+
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+.font-numeric {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Superfícies Translúcidas Escuras */
+.console-glass,
+.glass-surface {
+  background: var(--glass-bg);
+  backdrop-filter: blur(var(--glass-blur)) saturate(145%);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(145%);
+  border: 1px solid var(--glass-border);
+}
+
+.glass-soft {
+  background: rgba(14, 14, 18, 0.45);
+  backdrop-filter: blur(18px) saturate(135%);
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+}
+
+/* Botões Primário (Branco Sólido Alto Contraste) & Secundário (Vidro Fosco) */
+.console-btn-primary {
+  background-color: #ffffff;
+  color: #060608;
+  font-weight: 700;
+  transition: transform var(--duration-console) var(--ease-console),
+    box-shadow var(--duration-console) var(--ease-console),
+    background-color var(--duration-fast) var(--ease-console);
+}
+
+.console-btn-primary:hover:not(:disabled) {
+  transform: scale(1.035);
+  background-color: #f8fafc;
+  box-shadow: 0 16px 40px -8px rgba(255, 255, 255, 0.32);
+}
+
+.console-btn-primary:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.console-btn-primary:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85);
+}
+
+.console-btn-secondary {
+  background: var(--glass-bg);
+  backdrop-filter: blur(var(--glass-blur)) saturate(145%);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(145%);
+  border: 1px solid var(--glass-border);
+  color: rgba(248, 250, 252, 0.95);
+  font-weight: 600;
+  transition: transform var(--duration-console) var(--ease-console),
+    background-color var(--duration-fast) var(--ease-console),
+    border-color var(--duration-fast) var(--ease-console);
+}
+
+.console-btn-secondary:hover:not(:disabled) {
+  transform: scale(1.025);
+  background: var(--glass-bg-hover);
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
+.console-btn-secondary:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.8);
+}
+
+/* Foco Tátil de Console (PS5 / Apple TV+) para pôsteres e cards de mídia */
+.console-card-focus {
+  transition: transform var(--duration-console) var(--ease-console),
+    box-shadow var(--duration-console) var(--ease-console);
+  will-change: transform;
+}
+
+.console-card-focus:hover,
+.console-card-focus:focus-visible {
+  transform: scale(1.04);
+  box-shadow: 0 26px 58px -14px rgba(0, 0, 0, 0.92), 0 0 0 2px rgba(255, 255, 255, 0.82);
+  outline: none;
+}
+
+/* Carrossel Horizontal limpo (trilhos estilo Apple TV+ / PS5) */
+.horizontal-rail {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  scroll-behavior: smooth;
+}
+
+.horizontal-rail::-webkit-scrollbar {
+  display: none;
+}
+
+/* Transições suaves (Fade de Tela & Crossfade de Hero) */
+@keyframes consoleFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes heroCrossfade {
+  from {
+    opacity: 0;
+    transform: scale(1.03);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.console-fade {
+  animation: consoleFadeIn 320ms var(--ease-console) both;
+}
+
+.hero-crossfade {
+  animation: heroCrossfade 520ms var(--ease-console) both;
+}
