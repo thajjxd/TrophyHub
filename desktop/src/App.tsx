@@ -15,6 +15,7 @@ import { GameDetailView } from './components/GameDetailView';
 import { ConnectionsView } from './components/ConnectionsView';
 import { CommandPaletteModal } from './components/CommandPaletteModal';
 import { AddGameModal } from './components/AddGameModal';
+import { OnboardingView } from './components/OnboardingView';
 
 export const App: React.FC = () => {
   const [data, setData] = useState<BootstrapResponse | null>(null);
@@ -30,6 +31,8 @@ export const App: React.FC = () => {
   const [isScrolled, setIsScrolled] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [addModalOpen, setAddModalOpen] = useState(false);
+  const [showOnboarding, setShowOnboarding] = useState(false);
+  const onboardingCheckedRef = useRef(false);
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const lastVersionRef = useRef<number>(0);
@@ -42,6 +45,19 @@ export const App: React.FC = () => {
     const initialUnlocks = res.sync.recent_unlocks || [];
     if (lastUnlockIdRef.current === 0 && initialUnlocks.length > 0) {
       lastUnlockIdRef.current = initialUnlocks[initialUnlocks.length - 1].id;
+    }
+    if (!onboardingCheckedRef.current) {
+      onboardingCheckedRef.current = true;
+      const alreadyDone = window.localStorage.getItem('trophyhub_onboarding_done') === '1';
+      if (
+        !alreadyDone &&
+        !res.cloud?.authenticated &&
+        !res.steam.steam_id64 &&
+        !res.psn?.connected &&
+        res.games.length === 0
+      ) {
+        setShowOnboarding(true);
+      }
     }
     setData(res);
   }, []);
@@ -201,6 +217,21 @@ export const App: React.FC = () => {
         <Loader2 className="h-6 w-6 animate-spin text-white/80" />
         <p className="text-xs text-slate-400">Iniciando TrophyHub...</p>
       </div>
+    );
+  }
+
+  if (showOnboarding) {
+    return (
+      <OnboardingView
+        cloud={data.cloud}
+        steam={data.steam}
+        psn={data.psn}
+        onRefreshBootstrap={loadBootstrap}
+        onFinish={() => {
+          window.localStorage.setItem('trophyhub_onboarding_done', '1');
+          setShowOnboarding(false);
+        }}
+      />
     );
   }
 
