@@ -40,10 +40,12 @@ export function openAchievementGuideSearch(gameTitle: string, achievementName: s
 }
 
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
+  const localToken = window.trophyhubDesktop?.localToken || '';
   const res = await fetch(`${API_BASE}${path}`, {
     ...init,
     headers: {
       ...(init?.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
+      ...(localToken ? { 'X-TrophyHub-Token': localToken } : {}),
       ...(init?.headers || {}),
     },
   });
@@ -183,6 +185,7 @@ export const api = {
     online_id?: string;
     auth_mode?: 'npsso' | 'popup' | 'public_id';
     auto_sync?: boolean;
+    persist_npsso_in_db?: boolean;
   }) =>
     requestJson<{
       valid: boolean;
@@ -196,6 +199,7 @@ export const api = {
         online_id: payload.online_id || '',
         auth_mode: payload.auth_mode || 'npsso',
         auto_sync: payload.auto_sync ?? true,
+        persist_npsso_in_db: payload.persist_npsso_in_db ?? true,
       }),
     }),
 

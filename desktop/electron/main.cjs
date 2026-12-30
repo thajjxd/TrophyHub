@@ -1,5 +1,6 @@
 const { app, BrowserWindow, globalShortcut, ipcMain, safeStorage, screen, session, shell } = require('electron');
 const { execFileSync, spawn } = require('child_process');
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
@@ -12,6 +13,15 @@ try {
 
 const BACKEND_PORT = 18472;
 const BACKEND_URL = `http://127.0.0.1:${BACKEND_PORT}`;
+const LOCAL_API_TOKEN = crypto.randomBytes(32).toString('hex');
+
+function backendHeaders(extra = {}) {
+  return {
+    'Content-Type': 'application/json',
+    'X-TrophyHub-Token': LOCAL_API_TOKEN,
+    ...extra,
+  };
+}
 
 let mainWindow = null;
 let overlayWindow = null;
@@ -144,6 +154,48 @@ function clearEncryptedSteamSession() {
   }
 }
 
+function getPsnSessionFilePath() {
+  return path.join(app.getPath('userData'), 'psn_session.enc');
+}
+
+function saveEncryptedPsnSession(payload) {
+  try {
+    if (safeStorage.isEncryptionAvailable()) {
+      const encrypted = safeStorage.encryptString(JSON.stringify(payload));
+      fs.writeFileSync(getPsnSessionFilePath(), encrypted);
+      return true;
+    }
+  } catch (err) {
+    console.error('Failed to encrypt PSN session:', err);
+  }
+  return false;
+}
+
+function loadEncryptedPsnSession() {
+  try {
+    const file = getPsnSessionFilePath();
+    if (!fs.existsSync(file) || !safeStorage.isEncryptionAvailable()) {
+      return null;
+    }
+    const raw = fs.readFileSync(file);
+    const decrypted = safeStorage.decryptString(raw);
+    return JSON.parse(decrypted);
+  } catch {
+    return null;
+  }
+}
+
+function clearEncryptedPsnSession() {
+  try {
+    const file = getPsnSessionFilePath();
+    if (fs.existsSync(file)) {
+      fs.unlinkSync(file);
+    }
+  } catch {
+    // ignore
+  }
+}
+
 async function isBackendHealthy() {
   try {
     const res = await fetch(`${BACKEND_URL}/api/health`);
@@ -173,6 +225,7 @@ async function ensurePythonBackend() {
           ...process.env,
           TROPHYHUB_DATA_DIR: userDataDir,
           TROPHYHUB_TOOLS_DIR: toolsDir,
+          TROPHYHUB_LOCAL_TOKEN: LOCAL_API_TOKEN,
         },
       }
     );
@@ -188,6 +241,10 @@ async function ensurePythonBackend() {
         cwd: projectRoot,
         windowsHide: true,
         stdio: 'ignore',
+        env: {
+          ...process.env,
+          TROPHYHUB_LOCAL_TOKEN: LOCAL_API_TOKEN,
+        },
       }
     );
   }
@@ -206,13 +263,33 @@ async function restoreSteamSessionToBackend() {
   try {
     await fetch(`${BACKEND_URL}/api/auth/steam/session`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: backendHeaders(),
       body: JSON.stringify({
         steam_id64: saved.steam_id64,
         access_token: saved.access_token || '',
         store_access_token: saved.store_access_token || '',
         persona_name: saved.persona_name || '',
         auto_sync: false,
+      }),
+    });
+  } catch {
+    // ignore
+  }
+}
+
+async function restorePsnSessionToBackend() {
+  const saved = loadEncryptedPsnSession();
+  if (!saved || !saved.npsso) return;
+  try {
+    await fetch(`${BACKEND_URL}/api/auth/psn/connect`, {
+      method: 'POST',
+      headers: backendHeaders(),
+      body: JSON.stringify({
+        npsso: saved.npsso,
+        online_id: saved.online_id || '',
+        auth_mode: saved.auth_mode || 'npsso',
+        auto_sync: false,
+        persist_npsso_in_db: false,
       }),
     });
   } catch {
@@ -408,7 +485,7 @@ ipcMain.handle('steam:loginPopup', async () => {
           try {
             await fetch(`${BACKEND_URL}/api/auth/steam/session`, {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: backendHeaders(),
               body: JSON.stringify({
                 ...fullSession,
                 auto_sync: true,
@@ -534,17 +611,26 @@ ipcMain.handle('psn:loginPopup', async () => {
           await authSession.clearStorageData().catch(() => {});
 
           let backendResult = { valid: true, online_id: '', message: 'Conta PlayStation conectada!' };
+          const dpapiSaved = saveEncryptedPsnSession({ npsso, auth_mode: 'popup' });
           try {
             const r = await fetch(`${BACKEND_URL}/api/auth/psn/connect`, {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: backendHeaders(),
               body: JSON.stringify({
                 npsso,
                 auth_mode: 'popup',
                 auto_sync: true,
+                persist_npsso_in_db: !dpapiSaved,
               }),
             });
             backendResult = await r.json();
+            if (backendResult && backendResult.valid && backendResult.online_id && dpapiSaved) {
+              saveEncryptedPsnSession({
+                npsso,
+                online_id: backendResult.online_id,
+                auth_mode: 'popup',
+              });
+            }
           } catch {
             // fallback
           }
@@ -700,6 +786,20 @@ ipcMain.handle('overlay:updateConfig', (_e, patch) => {
   return overlayConfig;
 });
 
+ipcMain.on('app:getLocalToken', (event) => {
+  event.returnValue = LOCAL_API_TOKEN;
+});
+
+ipcMain.handle('psn:saveSession', (_event, payload) => {
+  const saved = saveEncryptedPsnSession(payload || {});
+  return { saved };
+});
+
+ipcMain.handle('psn:clearSession', () => {
+  clearEncryptedPsnSession();
+  return { cleared: true };
+});
+
 ipcMain.handle('updater:getStatus', () => updateState);
 
 ipcMain.handle('updater:check', async () => {
@@ -736,6 +836,7 @@ ipcMain.handle('updater:installNow', () => {
 app.whenReady().then(async () => {
   await ensurePythonBackend();
   await restoreSteamSessionToBackend();
+  await restorePsnSessionToBackend();
   createMainWindow();
   globalShortcut.register('Alt+O', () => {
     toggleOverlayWindow();

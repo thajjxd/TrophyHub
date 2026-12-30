@@ -1,10 +1,15 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
+const localToken = ipcRenderer.sendSync('app:getLocalToken') || '';
+
 contextBridge.exposeInMainWorld('trophyhubDesktop', {
   backendUrl: 'http://127.0.0.1:18472',
+  localToken,
   steamLoginPopup: () => ipcRenderer.invoke('steam:loginPopup'),
   clearSteamSession: () => ipcRenderer.invoke('steam:clearSession'),
   psnLoginPopup: () => ipcRenderer.invoke('psn:loginPopup'),
+  savePsnSession: (payload) => ipcRenderer.invoke('psn:saveSession', payload),
+  clearPsnSession: () => ipcRenderer.invoke('psn:clearSession'),
   openExternal: (url) => ipcRenderer.invoke('shell:openExternal', url),
   overlayGetConfig: () => ipcRenderer.invoke('overlay:getConfig'),
   overlayToggle: (forceState) => ipcRenderer.invoke('overlay:toggle', forceState),

@@ -172,15 +172,33 @@ export const ConnectionsView: React.FC<ConnectionsViewProps> = ({
     setPsnLoading(true);
     setFeedback(null);
     try {
+      let dpapiSaved = false;
+      if (window.trophyhubDesktop?.savePsnSession) {
+        const enc = await window.trophyhubDesktop.savePsnSession({
+          npsso: extracted,
+          auth_mode: 'npsso',
+        });
+        dpapiSaved = Boolean(enc?.saved);
+      }
       const res = await api.connectPsn({
         npsso: extracted,
         auth_mode: 'npsso',
         auto_sync: true,
+        persist_npsso_in_db: !dpapiSaved,
       });
       setFeedback({ text: res.message, ok: res.valid });
       if (res.valid) {
+        if (dpapiSaved && res.online_id && window.trophyhubDesktop?.savePsnSession) {
+          await window.trophyhubDesktop.savePsnSession({
+            npsso: extracted,
+            online_id: res.online_id,
+            auth_mode: 'npsso',
+          });
+        }
         setPsnNpssoInput('');
         await onRefreshBootstrap();
+      } else if (dpapiSaved && window.trophyhubDesktop?.clearPsnSession) {
+        await window.trophyhubDesktop.clearPsnSession();
       }
     } finally {
       setPsnLoading(false);
@@ -212,6 +230,9 @@ export const ConnectionsView: React.FC<ConnectionsViewProps> = ({
   };
 
   const handleDisconnectPsn = async () => {
+    if (window.trophyhubDesktop?.clearPsnSession) {
+      await window.trophyhubDesktop.clearPsnSession();
+    }
     await api.disconnectPsn();
     setFeedback({ text: 'Conta PlayStation desconectada.', ok: true });
     await onRefreshBootstrap();

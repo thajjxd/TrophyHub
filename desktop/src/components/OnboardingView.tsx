@@ -133,12 +133,34 @@ export const OnboardingView: React.FC<OnboardingViewProps> = ({
     setPsnBusy(true);
     setPlatMsg(null);
     try {
-      const res = await api.connectPsn({ npsso: token, auth_mode: 'npsso', auto_sync: true });
+      let dpapiSaved = false;
+      if (window.trophyhubDesktop?.savePsnSession) {
+        const enc = await window.trophyhubDesktop.savePsnSession({
+          npsso: token,
+          auth_mode: 'npsso',
+        });
+        dpapiSaved = Boolean(enc?.saved);
+      }
+      const res = await api.connectPsn({
+        npsso: token,
+        auth_mode: 'npsso',
+        auto_sync: true,
+        persist_npsso_in_db: !dpapiSaved,
+      });
       setPlatMsg({ text: res.message, ok: res.valid });
       if (res.valid) {
+        if (dpapiSaved && res.online_id && window.trophyhubDesktop?.savePsnSession) {
+          await window.trophyhubDesktop.savePsnSession({
+            npsso: token,
+            online_id: res.online_id,
+            auth_mode: 'npsso',
+          });
+        }
         setPsnNpsso('');
         setShowPsnNpsso(false);
         await onRefreshBootstrap();
+      } else if (dpapiSaved && window.trophyhubDesktop?.clearPsnSession) {
+        await window.trophyhubDesktop.clearPsnSession();
       }
     } finally {
       setPsnBusy(false);

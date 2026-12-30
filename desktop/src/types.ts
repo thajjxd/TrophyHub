@@ -391,6 +391,7 @@ declare global {
   interface Window {
     trophyhubDesktop?: {
       backendUrl: string;
+      localToken?: string;
       steamLoginPopup: () => Promise<{
         ok: boolean;
         steam_id64?: string;
@@ -405,6 +406,12 @@ declare global {
         message?: string;
         cancelled?: boolean;
       }>;
+      savePsnSession?: (payload: {
+        npsso: string;
+        online_id?: string;
+        auth_mode?: string;
+      }) => Promise<{ saved: boolean }>;
+      clearPsnSession?: () => Promise<{ cleared: boolean }>;
       openExternal: (url: string) => Promise<{ opened: boolean }>;
       overlayGetConfig?: () => Promise<OverlayConfig>;
       overlayToggle?: (forceState?: boolean) => Promise<OverlayConfig>;

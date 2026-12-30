@@ -241,6 +241,36 @@ class TrophyHubV2Tests(unittest.TestCase):
         self.assertEqual(lbl, "PS5")
         self.assertEqual(enum_name, "PS5")
 
+    def test_local_api_token_middleware_blocks_unauthorized(self):
+        import os
+        from fastapi.testclient import TestClient
+        from backend.server import create_app
+
+        prev = os.environ.get("TROPHYHUB_LOCAL_TOKEN")
+        try:
+            os.environ["TROPHYHUB_LOCAL_TOKEN"] = "secret_session_token_123"
+            with tempfile.TemporaryDirectory() as tmpdir:
+                app = create_app(
+                    db_path=Path(tmpdir) / "sec.db",
+                    run_startup_enrichment=False,
+                )
+                client = TestClient(app)
+                # /api/health continua acessível sem token
+                self.assertEqual(client.get("/api/health").status_code, 200)
+                # /api/bootstrap sem token é bloqueado (403)
+                self.assertEqual(client.get("/api/bootstrap").status_code, 403)
+                # /api/bootstrap com token correto funciona (200)
+                ok = client.get(
+                    "/api/bootstrap",
+                    headers={"X-TrophyHub-Token": "secret_session_token_123"},
+                )
+                self.assertEqual(ok.status_code, 200)
+        finally:
+            if prev is None:
+                os.environ.pop("TROPHYHUB_LOCAL_TOKEN", None)
+            else:
+                os.environ["TROPHYHUB_LOCAL_TOKEN"] = prev
+
 
 if __name__ == "__main__":
     unittest.main()

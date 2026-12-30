@@ -9,8 +9,9 @@ import os
 from pathlib import Path
 from typing import Any, Optional
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 import uvicorn
@@ -112,6 +113,7 @@ class PsnConnectPayload(BaseModel):
     online_id: str = ""
     auth_mode: str = "npsso"  # 'npsso' | 'popup' | 'public_id'
     auto_sync: bool = True
+    persist_npsso_in_db: bool = True
 
 
 class CloudSignupPayload(BaseModel):
@@ -132,15 +134,39 @@ class CloudPublishPayload(BaseModel):
 def create_app(
     db_path: Optional[Path] = None, run_startup_enrichment: bool = True
 ) -> FastAPI:
-    app = FastAPI(title="TrophyHub Local Backend", version="2.0.0")
+    app = FastAPI(title="TrophyHub Local Backend", version="2.0.7")
 
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],
+        allow_origins=[
+            "http://127.0.0.1:18472",
+            "http://localhost:18472",
+            "http://localhost:5173",
+            "http://127.0.0.1:5173",
+            "null",
+        ],
         allow_credentials=False,
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    local_api_token = os.environ.get("TROPHYHUB_LOCAL_TOKEN", "").strip()
+
+    @app.middleware("http")
+    async def verify_local_api_token(request: Request, call_next: Any) -> Any:
+        if (
+            local_api_token
+            and request.method != "OPTIONS"
+            and request.url.path.startswith("/api/")
+            and request.url.path != "/api/health"
+        ):
+            provided = request.headers.get("X-TrophyHub-Token", "")
+            if provided != local_api_token:
+                return JSONResponse(
+                    status_code=403,
+                    content={"detail": "Acesso local não autorizado."},
+                )
+        return await call_next(request)
 
     db = Database(db_path=db_path)
     cover_manager = CoverManager()
@@ -522,8 +548,11 @@ def create_app(
             npsso=effective_npsso,
             online_id=resolved_id,
             auth_mode=mode,
-            persist_npsso_in_db=bool(effective_npsso),
+            persist_npsso_in_db=bool(effective_npsso and payload.persist_npsso_in_db),
         )
+        if not payload.persist_npsso_in_db:
+            # Remove qualquer NPSSO antigo em texto puro do SQLite quando protegido via DPAPI
+            db.set_setting("psn_npsso", "")
         started = sync_service.start_sync_async("psn") if payload.auto_sync else False
         sync_service.bump_version()
         return {
