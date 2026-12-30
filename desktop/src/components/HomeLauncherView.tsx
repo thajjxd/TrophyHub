@@ -138,25 +138,27 @@ export const HomeLauncherView: React.FC<HomeLauncherViewProps> = ({
     }
   }, [heroGame?.id, heroGame?.dominant_color, onHeroColorChange]);
 
+  const realGames = useMemo(() => games.filter((g) => !g.is_app), [games]);
+
   const installedGames = useMemo(
-    () => games.filter((g) => g.is_installed),
-    [games]
+    () => realGames.filter((g) => g.is_installed),
+    [realGames]
   );
 
   const almostPlatinum = useMemo(
     () =>
-      games
+      realGames
         .filter((g) => !g.is_platinum && g.progress_pct >= 25)
         .sort((a, b) => b.progress_pct - a.progress_pct)
         .slice(0, 12),
-    [games]
+    [realGames]
   );
 
   // Roleta "O que jogar hoje?"
   const roulettePool = useMemo(() => {
-    const candidates = games.filter((g) => !g.is_platinum);
-    return candidates.length > 0 ? candidates : games;
-  }, [games]);
+    const candidates = realGames.filter((g) => !g.is_platinum);
+    return candidates.length > 0 ? candidates : realGames;
+  }, [realGames]);
   const [rouletteIdx, setRouletteIdx] = useState(0);
   const pickedGame =
     roulettePool.length > 0 ? roulettePool[rouletteIdx % roulettePool.length] : undefined;

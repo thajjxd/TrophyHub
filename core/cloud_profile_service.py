@@ -395,7 +395,7 @@ class CloudProfileService:
             effective_public = st["is_public"]
 
         local_prof = self.db.get_profile()
-        games = self.db.list_games()
+        games = [g for g in self.db.list_games() if not g.is_app]
         stats = self.db.get_dashboard_stats()
 
         # Upload opcional de avatar/banner locais para o Storage público

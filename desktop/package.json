@@ -1,6 +1,6 @@
 {
   "name": "trophyhub-desktop",
-  "version": "2.0.8",
+  "version": "2.0.9",
   "private": true,
   "description": "TrophyHub — Minimalist Unified Game & Achievement Launcher",
   "main": "electron/main.cjs",

@@ -10,7 +10,8 @@ export type LibraryFilterTab =
   | 'playing'
   | 'backlog'
   | 'completed'
-  | 'platinum';
+  | 'platinum'
+  | 'apps';
 
 interface LibraryViewProps {
   games: Game[];
@@ -41,12 +42,18 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     return Array.from(set).sort();
   }, [games]);
 
+  const appsCount = useMemo(() => games.filter((g) => Boolean(g.is_app)).length, [games]);
+
   const filteredGames = useMemo(() => {
     const q = search.trim().toLowerCase();
 
     const list = games.filter((g) => {
       if (q && !g.title.toLowerCase().includes(q)) return false;
       if (platformFilter !== 'all' && g.platform_label !== platformFilter) return false;
+
+      if (activeTab === 'apps') return Boolean(g.is_app);
+      // Todas as abas de jogos ocultam aplicativos/utilitários (Wallpaper Engine, Soundpad, ShaderGlass, etc.)
+      if (g.is_app) return false;
 
       if (activeTab === 'favorites') return g.is_favorite;
       if (activeTab === 'installed') return g.is_installed;
@@ -93,6 +100,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     { id: 'backlog', label: 'Na Fila' },
     { id: 'completed', label: 'Zerados' },
     { id: 'platinum', label: '★ Platinados' },
+    ...(appsCount > 0 ? [{ id: 'apps' as LibraryFilterTab, label: `Apps & Utilitários (${appsCount})` }] : []),
   ];
 
   return (

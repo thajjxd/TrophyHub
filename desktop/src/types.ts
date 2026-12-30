@@ -27,6 +27,7 @@ export interface Game {
   unlocked_achievements: number;
   progress_pct: number;
   is_platinum: boolean;
+  is_app?: boolean;
   status_category: 'platinado' | 'em_andamento' | 'nao_iniciado';
 }
 

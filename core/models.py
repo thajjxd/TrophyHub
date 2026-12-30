@@ -9,6 +9,54 @@ from typing import Any, Optional
 
 VALID_PLAY_STATUSES = {"playing", "backlog", "completed", "platinum", "dropped"}
 
+# Aplicativos / utilitários da Steam (não são jogos e ficam em seção separada "Apps & Utilitários")
+UTILITY_STEAM_APPIDS = {
+    "228980",   # Steamworks Common Redistributables
+    "250820",   # SteamVR
+    "223850",   # 3DMark
+    "365670",   # Blender
+    "388080",   # Borderless Gaming
+    "404790",   # Godot Engine
+    "431730",   # Aseprite
+    "431960",   # Wallpaper Engine
+    "496100",   # VRMark
+    "629520",   # Soundpad
+    "964460",   # Desktop+
+    "993090",   # Lossless Scaling
+    "1009850",  # OVR Toolkit
+    "1068820",  # XSOverlay
+    "1366800",  # Crosshair X
+    "1477830",  # Wallpaper Alive
+    "1905180",  # OBS Studio
+    "3613770",  # ShaderGlass
+}
+
+UTILITY_TITLE_KEYWORDS = (
+    "wallpaper engine",
+    "soundpad",
+    "shaderglass",
+    "lossless scaling",
+    "borderless gaming",
+    "godot engine",
+    "crosshair x",
+    "3dmark",
+    "vrmark",
+    "obs studio",
+    "aseprite",
+    "blender",
+    "dedicated server",
+    "soundtrack",
+    "artbook",
+)
+
+
+def is_utility_app(source: str, external_id: str, title: str) -> bool:
+    """Identifica se o item é um aplicativo/utilitário (ex.: Wallpaper Engine, Soundpad, ShaderGlass)."""
+    if source == "steam" and str(external_id).strip() in UTILITY_STEAM_APPIDS:
+        return True
+    low = (title or "").strip().lower()
+    return any(kw in low for kw in UTILITY_TITLE_KEYWORDS)
+
 
 @dataclass
 class AchievementDTO:
@@ -111,6 +159,11 @@ class GameRecord:
     unlocked_achievements: int = 0
 
     @property
+    def is_app(self) -> bool:
+        """Retorna True se o item for um aplicativo/utilitário (separado dos jogos)."""
+        return is_utility_app(self.source, self.external_id, self.title)
+
+    @property
     def playtime_hours(self) -> float:
         """Retorna o tempo jogado convertido em horas com uma casa decimal."""
         return round(self.playtime_minutes / 60.0, 1)
@@ -189,5 +242,6 @@ class GameRecord:
             "unlocked_achievements": self.unlocked_achievements,
             "progress_pct": self.progress_pct,
             "is_platinum": self.is_platinum,
+            "is_app": self.is_app,
             "status_category": self.status_category,
         }

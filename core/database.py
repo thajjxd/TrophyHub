@@ -888,7 +888,7 @@ class Database:
     # ------------------------------------------------------------------
 
     def get_dashboard_stats(self) -> dict[str, Any]:
-        games = self.list_games()
+        games = [g for g in self.list_games() if not g.is_app]
         total_games = len(games)
         total_minutes = sum(g.playtime_minutes for g in games)
         total_hours = round(total_minutes / 60.0, 1)
