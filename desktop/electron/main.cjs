@@ -77,14 +77,14 @@ function setupAutoUpdater() {
         version: (info && info.version) || updateState.version,
         percent: 100,
       });
-      // Instala e reinicia o TrophyHub automaticamente logo após concluir o download
+      // Instala silenciosamente (sem abrir o wizard) e reinicia o TrophyHub automaticamente
       setTimeout(() => {
         try {
-          autoUpdater.quitAndInstall(false, true);
+          autoUpdater.quitAndInstall(true, true);
         } catch {
           // usuário pode clicar manualmente no botão se necessário
         }
-      }, 1200);
+      }, 1000);
     });
 
     autoUpdater.on('error', (err) => {
@@ -828,7 +828,7 @@ ipcMain.handle('updater:startDownload', async () => {
 
 ipcMain.handle('updater:installNow', () => {
   if (app.isPackaged && autoUpdater) {
-    autoUpdater.quitAndInstall(false, true);
+    autoUpdater.quitAndInstall(true, true);
   }
   return { ok: true };
 });
