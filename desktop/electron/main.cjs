@@ -175,8 +175,11 @@ function createMainWindow() {
   });
 
   const devUrl = process.env.TROPHYHUB_VITE_DEV_URL;
+  const distIndex = path.join(__dirname, '..', 'dist', 'index.html');
   if (devUrl) {
     mainWindow.loadURL(devUrl);
+  } else if (fs.existsSync(distIndex)) {
+    mainWindow.loadFile(distIndex);
   } else {
     mainWindow.loadURL(BACKEND_URL);
   }
@@ -517,8 +520,14 @@ function ensureOverlayWindow() {
   overlayWindow.setIgnoreMouseEvents(true, { forward: true });
 
   const devUrl = process.env.TROPHYHUB_VITE_DEV_URL;
-  const target = devUrl ? `${devUrl}?overlay=1` : `${BACKEND_URL}/?overlay=1`;
-  overlayWindow.loadURL(target);
+  const distIndex = path.join(__dirname, '..', 'dist', 'index.html');
+  if (devUrl) {
+    overlayWindow.loadURL(`${devUrl}?overlay=1`);
+  } else if (fs.existsSync(distIndex)) {
+    overlayWindow.loadFile(distIndex, { query: { overlay: '1' } });
+  } else {
+    overlayWindow.loadURL(`${BACKEND_URL}/?overlay=1`);
+  }
 
   overlayWindow.webContents.on('did-finish-load', () => {
     if (overlayWindow && !overlayWindow.isDestroyed()) {
