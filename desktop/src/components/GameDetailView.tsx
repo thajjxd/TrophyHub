@@ -226,6 +226,11 @@ export const GameDetailView: React.FC<GameDetailViewProps> = ({
 
   const missableCount = achievements.filter((a) => a.is_missable).length;
   const focusedCount = achievements.filter((a) => a.is_focused && !a.unlocked).length;
+  const isPcGame =
+    game.source === 'steam' ||
+    (game.source === 'manual' &&
+      !/^(ps|playstation|xbox|nintendo|switch)/i.test(game.platform_label || ''));
+  const activeSection = section === 'performance' && !isPcGame ? 'achievements' : section;
 
   return (
     <div className="pb-20">
@@ -500,7 +505,7 @@ export const GameDetailView: React.FC<GameDetailViewProps> = ({
             type="button"
             onClick={() => setSection('achievements')}
             className={`flex items-center gap-2 pb-3 text-xs font-bold uppercase tracking-wider border-b-2 transition focus:outline-none ${
-              section === 'achievements'
+              activeSection === 'achievements'
                 ? 'border-white text-white'
                 : 'border-transparent text-slate-400 hover:text-white'
             }`}
@@ -509,24 +514,26 @@ export const GameDetailView: React.FC<GameDetailViewProps> = ({
             Conquistas <span className="font-numeric">({achievements.length})</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => setSection('performance')}
-            className={`flex items-center gap-2 pb-3 text-xs font-bold uppercase tracking-wider border-b-2 transition focus:outline-none ${
-              section === 'performance'
-                ? 'border-white text-white'
-                : 'border-transparent text-slate-400 hover:text-white'
-            }`}
-          >
-            <Activity className="h-3.5 w-3.5" strokeWidth={2.2} />
-            Desempenho
-          </button>
+          {isPcGame && (
+            <button
+              type="button"
+              onClick={() => setSection('performance')}
+              className={`flex items-center gap-2 pb-3 text-xs font-bold uppercase tracking-wider border-b-2 transition focus:outline-none ${
+                activeSection === 'performance'
+                  ? 'border-white text-white'
+                  : 'border-transparent text-slate-400 hover:text-white'
+              }`}
+            >
+              <Activity className="h-3.5 w-3.5" strokeWidth={2.2} />
+              Desempenho
+            </button>
+          )}
 
           <button
             type="button"
             onClick={() => setSection('notebook')}
             className={`flex items-center gap-2 pb-3 text-xs font-bold uppercase tracking-wider border-b-2 transition focus:outline-none ${
-              section === 'notebook'
+              activeSection === 'notebook'
                 ? 'border-white text-white'
                 : 'border-transparent text-slate-400 hover:text-white'
             }`}
@@ -536,7 +543,7 @@ export const GameDetailView: React.FC<GameDetailViewProps> = ({
           </button>
         </div>
 
-        {section === 'achievements' ? (
+        {activeSection === 'achievements' ? (
           <div className="space-y-4">
             {/* Filtros + Busca */}
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
@@ -736,7 +743,7 @@ export const GameDetailView: React.FC<GameDetailViewProps> = ({
               </div>
             )}
           </div>
-        ) : section === 'performance' ? (
+        ) : activeSection === 'performance' && isPcGame ? (
           <PerformanceTab game={game} />
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 pt-2">
