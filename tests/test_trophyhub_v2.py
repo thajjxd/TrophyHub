@@ -97,6 +97,13 @@ class TrophyHubV2Tests(unittest.TestCase):
 
             boot = client.get("/api/bootstrap")
             self.assertEqual(boot.status_code, 200)
+            self.assertEqual(len(boot.json()["games"]), 0)
+
+            # Carrega jogos demo explicitamente via endpoint
+            seed_res = client.post("/api/mock/seed")
+            self.assertEqual(seed_res.status_code, 200)
+
+            boot = client.get("/api/bootstrap")
             payload = boot.json()
             self.assertGreaterEqual(len(payload["games"]), 8)
 

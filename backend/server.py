@@ -153,9 +153,6 @@ def create_app(
     )
     store_token_holder = {"token": ""}
 
-    # Se o banco estiver completamente vazio e sem conta Steam, carrega mock inicial
-    ensure_mock_data_if_empty(db)
-
     if run_startup_enrichment:
         sync_service.enrich_existing_library_async()
         sync_service.start_auto_sync_watcher(

@@ -177,6 +177,38 @@ export const HomeLauncherView: React.FC<HomeLauncherViewProps> = ({
   return (
     <div className="space-y-12 pb-20">
       {/* =================================================================
+          BOAS-VINDAS LIMPO QUANDO A BIBLIOTECA ESTÁ VAZIA (1ª ABERTURA)
+          ================================================================= */}
+      {!heroGame && (
+        <section className="relative min-h-[72vh] w-full flex items-center justify-center px-6 sm:px-12 pt-20">
+          <div className="max-w-xl text-center space-y-6">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl console-glass text-white shadow-2xl">
+              <Sparkles className="h-7 w-7 text-indigo-300" />
+            </div>
+            <div className="space-y-2">
+              <h1 className="font-display text-4xl sm:text-5xl font-extrabold tracking-[-0.025em] text-white">
+                Bem-vindo ao TrophyHub
+              </h1>
+              <p className="text-sm text-slate-400 leading-relaxed">
+                Conecte sua conta da <strong className="text-slate-200">Steam</strong> ou{' '}
+                <strong className="text-slate-200">PlayStation Network</strong> para sincronizar sua
+                biblioteca, conquistas, platinas e horas jogadas automaticamente.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+              <button
+                type="button"
+                onClick={onOpenConnections}
+                className="console-btn-primary rounded-full px-7 py-3 text-sm"
+              >
+                Conectar Steam ou PlayStation
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* =================================================================
           HERO CINEMÁTICO FULL-BLEED (64vh) — PS5 / Apple TV+
           ================================================================= */}
       {heroGame && (
